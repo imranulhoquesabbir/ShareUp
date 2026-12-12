@@ -27,13 +27,15 @@ a.alt{background:#20242d}</style>`;
 
 const page = (title, text, extra = '') => H(`<!doctype html>${STYLE}<div class="b"><h2>${esc(title)}</h2><p>${esc(text)}</p>${extra}</div>`);
 
-function go(target) {
+function go(target, fallback = '') {
   // Carry this phone's device id to the next address so "Trusted device" keeps working there.
   const t = JSON.stringify(target).replace(/</g, '\\u003c');
+  const f = JSON.stringify(fallback || '').replace(/</g, '\\u003c');
   return H(`<!doctype html>${STYLE}<div class="b"><h2>shareUp</h2><p>Connecting… / Connect হচ্ছে…</p><a class="btn" id="a" href="${esc(target)}">Continue</a></div>
 <script>(function(){var id='';try{id=localStorage.getItem('su_dev')||''}catch(e){}
 if(!/^[A-Za-z0-9]{16,64}$/.test(id)){var a=new Uint8Array(16);crypto.getRandomValues(a);id=Array.from(a,function(x){return('0'+x.toString(16)).slice(-2)}).join('');try{localStorage.setItem('su_dev',id)}catch(e){}}
-location.replace(${t}+'#d='+id)})()</script>`);
+location.replace(${t}+'#d='+id);
+var fb=${f};if(fb)setTimeout(function(){location.replace(fb+'#d='+id)},4000)})()</script>`);
 }
 
 async function alive(base) {
@@ -79,7 +81,10 @@ export default {
 
     if (via === 'lan' && lan) return go(lan);
     if (via === 'net' && rec.tunnel) return go(rec.tunnel);
-    if (lan && rec.ip && rec.ip === ip) return go(lan); // same network as the PC
+    // Same public IP as the PC. Usually that means the same Wi-Fi, but a guest Wi-Fi of the same router shares the IP
+    // and cannot reach the PC's local address. So try the local address and, if the page has not opened after a few
+    // seconds, switch to the internet tunnel.
+    if (lan && rec.ip && rec.ip === ip) return go(lan, rec.tunnel || '');
     if (rec.tunnel && (await alive(base))) return go(rec.tunnel);
 
     // could not decide: let the person pick
